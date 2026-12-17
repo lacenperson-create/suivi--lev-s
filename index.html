@@ -223,6 +223,8 @@ table.tt th{font-size:12px}
 .item.abs{background:#fde047 !important;border-color:#eab308 !important}
 .item.abs .name,.item.abs .sub{color:#422006 !important}
 tr.abs td{background:#fde047;color:#422006;font-weight:700}
+.abs-box{background:#fde047;color:#422006;border-radius:14px;padding:12px 14px;margin:10px 12px;border:1.5px solid #eab308}
+.abs-box .muted{color:#422006 !important}
 </style>
 </head>
 <body>
@@ -335,6 +337,11 @@ function viewHome(){
   if(!ks.length) return intro+`<div class="empty">لا توجد أقسام بعد.</div>`;
   return intro+ks.map(c=>{const cs=classStats(c);return `<div class="item" data-act="open" data-cls="${esc(c)}"><div class="av ${cs.avg===null?'':cs.avg>=SET.pass?'ok':'bad'}">${esc(c.slice(0,2))}</div><div class="grow"><div class="name">${esc(c)}</div><div class="sub">${cs.count} تلميذ · الحضور ${cs.att===null?'—':cs.att+'%'}</div></div></div>`;}).join('');
 }
+function absSummary(){
+  const names=(roster[S.cls]||[]).filter(n=>{const p=findRec(S.cls,n,S.date,'presence','');return p&&p.value==='a';});
+  if(!names.length) return '';
+  return `<div class="sec abs-box"><b>غائبون اليوم: ${names.length}</b><div class="muted" style="color:#422006">${names.map(esc).join(' · ')}</div></div>`;
+}
 function viewClass(){
   const st=roster[S.cls]||[];
   const tools=`<div class="sec row2"><div class="chips" style="width:100%">${CATS.map(([k,l])=>`<button class="chipbtn" data-act="bcat" data-v="${k}">${l}</button>`).join('')}</div></div><div class="sec row2"><button class="btn gh" data-act="addStudents">إضافة تلاميذ</button><button class="btn gh" data-act="importX">استيراد Excel</button></div>`;
@@ -346,7 +353,7 @@ function viewClass(){
     const s=stats(S.cls,n);
     return `<div class="item${p&&p.value==='a'?' abs':''}" data-act="student" data-name="${esc(n)}"><div class="av ${s.tot===null?'':s.tot>=SET.pass?'ok':'bad'}">${esc(n.charAt(0))}</div><div class="grow"><div class="name">${esc(n)}</div><div class="sub">${sub}</div></div>${b}</div>`;
   }).join('');
-  return tools+rows+`<div class="sec"><button class="btn red" data-act="delclass" data-cls="${esc(S.cls)}">حذف القسم</button></div>`;
+  return absSummary()+tools+rows+`<div class="sec"><button class="btn red" data-act="delclass" data-cls="${esc(S.cls)}">حذف القسم</button></div>`;
 }
 function headDoc(title,body){
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>
