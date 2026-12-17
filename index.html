@@ -220,6 +220,9 @@ table.tt th{font-size:12px}
 .tcell small{color:var(--muted);font-size:11px}
 .tcell.empty{align-items:center;justify-content:center;color:var(--muted);font-size:20px;border-style:dashed}
 .tg tr.today th.dy{background:var(--g2);color:var(--on);border-color:var(--g2)}
+.item.abs{background:#fde047 !important;border-color:#eab308 !important}
+.item.abs .name,.item.abs .sub{color:#422006 !important}
+tr.abs td{background:#fde047;color:#422006;font-weight:700}
 </style>
 </head>
 <body>
@@ -341,7 +344,7 @@ function viewClass(){
     const b=p?`<span class="badge ${PRES[p.value][1]}">${PRES[p.value][0]}</span>`:'';
     const sub=[pa?`مشاركة ${pa.value}/5`:'',co?`سلوك ${co.value}/5`:''].filter(Boolean).join(' · ')||'لم تُسجل بعد لهذا اليوم';
     const s=stats(S.cls,n);
-    return `<div class="item" data-act="student" data-name="${esc(n)}"><div class="av ${s.tot===null?'':s.tot>=SET.pass?'ok':'bad'}">${esc(n.charAt(0))}</div><div class="grow"><div class="name">${esc(n)}</div><div class="sub">${sub}</div></div>${b}</div>`;
+    return `<div class="item${p&&p.value==='a'?' abs':''}" data-act="student" data-name="${esc(n)}"><div class="av ${s.tot===null?'':s.tot>=SET.pass?'ok':'bad'}">${esc(n.charAt(0))}</div><div class="grow"><div class="name">${esc(n)}</div><div class="sub">${sub}</div></div>${b}</div>`;
   }).join('');
   return tools+rows+`<div class="sec"><button class="btn red" data-act="delclass" data-cls="${esc(S.cls)}">حذف القسم</button></div>`;
 }
@@ -606,7 +609,7 @@ function viewBulk(){
     return `<input enterkeyhint="next" type="number" min="0" max="5" data-st="${e}" data-f="${cat}" value="${r?r.value:''}">`;
   };
   const colH=cat==='presence'?'الحالة':isEx?'العلامة /20':CATS.find(c=>c[0]===cat)[1]+' /5';
-  const rows=st.map(n=>`<tr><td>${esc(n)}</td><td>${cell(n)}</td></tr>`).join('');
+  const rows=st.map(n=>{const pp=findRec(S.cls,n,S.date,'presence','');return `<tr class="${pp&&pp.value==='a'?'abs':''}"><td>${esc(n)}</td><td>${cell(n)}</td></tr>`;}).join('');
   return head+`<div class="tablewrap"><table><thead><tr><th>التلميذ</th><th>${colH}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function viewStats(){
