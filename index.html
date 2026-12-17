@@ -394,7 +394,7 @@ function wrapLines(ctx,text,maxW){
   return lines.length?lines:[''];
 }
 function drawTable(ctx,tbl,x0,y,CW){
-  const rows=[...tbl.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>({t:isoTok(c.textContent.replace(/\s+/g,' ').trim()),th:c.tagName==='TH',moy:tr.classList.contains('moy')})));
+  const rows=[...tbl.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>({t:isoTok(c.textContent.replace(/\s+/g,' ').trim()),th:c.tagName==='TH',moy:tr.classList.contains('moy'),abs:tr.classList.contains('abs')})));
   const n=Math.max(1,...rows.map(r=>r.length)),cw=CW/n;
   let yy=y;
   rows.forEach(r=>{
@@ -403,7 +403,7 @@ function drawTable(ctx,tbl,x0,y,CW){
     const h=Math.max(...lines.map(l=>l.length))*21+14;
     r.forEach((c,i)=>{
       const x=x0+(n-1-i)*cw;
-      ctx.fillStyle=c.th?'#e8f3ef':(c.moy?'#fff7e6':'#ffffff');
+      ctx.fillStyle=c.th?'#e8f3ef':(c.abs?'#fde047':(c.moy?'#fff7e6':'#ffffff'));
       ctx.fillRect(x,yy,cw,h);
       ctx.strokeStyle='#888';ctx.strokeRect(x,yy,cw,h);
       ctx.fillStyle='#111';ctx.textAlign='center';
@@ -796,7 +796,7 @@ function absenceHTML(c,d){
   const lab={p:'حاضر',a:'غائب',r:'متأخر'};
   const stt=(roster[c]||[]).map(n=>{const p=findRec(c,n,d,'presence','');return {n,v:p?p.value:''};});
   const cnt=k=>stt.filter(x=>x.v===k).length;
-  const rows=stt.map((x,i)=>`<tr><td>${i+1}</td><td>${nameWithCls(x.n)}</td><td class="${x.v}">${x.v?lab[x.v]:'—'}</td></tr>`).join('');
+  const rows=stt.map((x,i)=>`<tr class="${x.v==='a'?'abs':''}"><td>${i+1}</td><td>${nameWithCls(x.n)}</td><td class="${x.v}">${x.v?lab[x.v]:'—'}</td></tr>`).join('');
   const html=`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف الغياب ${esc(c)} ${d}</title><style>
 @page{size:A4;margin:14mm}
 body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:0}
@@ -808,6 +808,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border:1px solid #888;padding:6px;text-align:center}
 th{background:#e8f3ef}
 .a{color:#b91c1c;font-weight:700}.r{color:#b45309;font-weight:700}.p{color:#166534}
+tr.abs td{background:#fde047;font-weight:700}
 .sum{margin-top:12px;font-size:13px}
 </style></head><body>
 <div class="head">${SET.logo?`<img src="${SET.logo}" alt="">`:''}<h1>كشف الغياب اليومي</h1></div>
