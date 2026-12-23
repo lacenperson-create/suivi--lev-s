@@ -562,32 +562,43 @@ function persistTT(){
   try{localStorage.setItem(SKEY,JSON.stringify(SET));}catch(e){}
 }
 function slotsOf(){return [...new Set(SET.tt.map(x=>x.s))].sort();}
-function ttHTML(){
-  const sl=slotsOf();
-  const th=`<th>اليوم</th>${sl.map(s=>`<th>${s}</th>`).join('')}`;
-  const tr=DAYS.map(d=>`<tr><td><b>${d}</b></td>${sl.map(s=>`<td>${SET.tt.filter(x=>x.d===d&&x.s===s).map(x=>`<b>${esc(x.c)}</b><br>${esc(x.m)} · ${esc(x.r)}`).join('<hr>')}</td>`).join('')}</tr>`).join('');
-  return headDoc('جدول الحصص',`<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`);
+function ttHTML(cls){
+  const L=cls?SET.tt.filter(x=>x.c===cls):SET.tt;
+  const cell=(d,sl)=>L.filter(x=>x.d===d&&x.s===sl).map(x=>`<b>${esc(x.c)}</b><br>${esc(x.m)} · ${esc(x.r)}`).join('<hr>');
+  const th=`<th>اليوم</th>${SLOTS.slice(0,4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}<th>استراحة</th>${SLOTS.slice(4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}`;
+  const tr=DAYS.map(d=>`<tr><td><b>${d}</b></td>${SLOTS.slice(0,4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}<td></td>${SLOTS.slice(4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}</tr>`).join('');
+  return headDoc('جدول الحصص'+(cls?' - القسم '+cls:''),`<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`);
 }
-function ttSheet(){
-  const sl=slotsOf();
-  return [['اليوم',...sl]].concat(DAYS.map(d=>[d,...sl.map(s=>SET.tt.filter(x=>x.d===d&&x.s===s).map(x=>x.c+' - '+x.m).join(' + '))]));
+function ttSheet(cls){
+  const L=cls?SET.tt.filter(x=>x.c===cls):SET.tt;
+  return [['اليوم',...SLOTS.map(slotLbl)]].concat(DAYS.map(d=>[d,...SLOTS.map(sl=>L.filter(x=>x.d===d&&x.s===sl).map(x=>x.c+' - '+x.m).join(' + '))]));
 }
-function xTT(share,text){ deliver('جدول-الحصص',ttHTML(),[['الجدول',ttSheet()]],share,text); }
+function xTT(share,text,cls){ deliver('جدول-'+(cls||'الحصص'),ttHTML(cls),[['الجدول',ttSheet(cls)]],share,text); }
 const SLOTS=['08:00-09:00','09:00-10:00','10:00-11:00','11:00-12:00','14:00-15:00','15:00-16:00','16:00-17:00','17:00-18:00'];
 const slotLbl=sl=>sl.slice(0,2)+'–'+sl.slice(6,8);
 function viewTT(){
   const todayIdx=(new Date().getDay()+6)%7;
+  const classes=[...new Set([...Object.keys(roster),...SET.tt.map(x=>x.c)])];
+  if(!S.ttCls) S.ttCls='__all__';
+  if(S.ttCls!=='__all__'&&!classes.includes(S.ttCls)) S.ttCls='__all__';
+  const cc=S.ttCls, L=SET.tt.filter(x=>cc==='__all__'||x.c===cc);
   const pal=['#0b7a6e','#7c3aed','#db2777','#ea580c','#2563eb','#65a30d','#0891b2','#be123c'];
   const colorOf=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%997;return pal[h%pal.length];};
   const cell=(d,sl)=>{
-    const x=SET.tt.find(t=>t.d===d&&t.s===sl);
+    const x=L.find(t=>t.d===d&&t.s===sl);
     return x?`<div class="tcell" style="border-color:${colorOf(x.c)}" data-act="editTT" data-d="${d}" data-s="${sl}"><b style="color:${colorOf(x.c)}">${esc(x.c)}</b><small>${esc(x.m)}${x.r?' · '+esc(x.r):''}</small></div>`
       :`<div class="tcell empty" data-act="editTT" data-d="${d}" data-s="${sl}">+</div>`;
   };
   const head=`<tr><th class="dy">اليوم</th>${SLOTS.slice(0,4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}<th class="brk">☕</th>${SLOTS.slice(4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}</tr>`;
   const rows=DAYS.map((d,i)=>`<tr class="${i===todayIdx?'today':''}"><th class="dy">${d}</th>${SLOTS.slice(0,4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}<td class="brk"></td>${SLOTS.slice(4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}</tr>`).join('');
-  return `<div class="sec"><p class="muted" style="margin:0 0 8px">اضغط على أي خانة لإضافة حصة أو تعديلها. الصباح من 08 إلى 12، والمساء من 14 إلى 18.</p><div class="tablewrap"><table class="tg"><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>
-  <div class="sec row2"><button class="btn gh" data-act="xTT">تنزيل الجدول</button><button class="btn red" data-act="clearTT">مسح الجدول كله</button></div>`;
+  const chips=`<div class="chips"><button class="chipbtn ${cc==='__all__'?'on':''}" data-act="ttCls" data-v="__all__">جدولي (الكل)</button>${classes.map(c=>`<button class="chipbtn ${c===cc?'on':''}" data-act="ttCls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+  const morning=L.filter(x=>+x.s.slice(0,2)<12).length,evening=L.length-morning,days=new Set(L.map(x=>x.d)).size;
+  const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="sec">${chips}<p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
+  <div class="cards" style="padding:10px 14px 0">${card(L.length,'حصص أسبوعية')}${card(days,'أيام الدراسة')}${card(morning,'حصص الصباح')}${card(evening,'حصص المساء')}</div>
+  <div class="sec"><div class="tablewrap"><table class="tg"><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>
+  <div class="sec row2"><button class="btn gh" data-act="xTT">تنزيل الجدول كاملا</button>${cc!=='__all__'?`<button class="btn" data-act="xTTcls">تنزيل جدول ${esc(cc)}</button>`:''}</div>
+  <div class="sec"><button class="btn red" data-act="clearTT">مسح الجدول كله</button></div>`;
 }
 function todayHTML(){
   const names=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -669,7 +680,10 @@ function viewExport(){
   
   <div class="sec row2"><button class="btn" data-act="xRosterAll">لائحة كل الأقسام</button><button class="btn gh" data-act="xRosterCls">لائحة ${esc(cc)}</button></div>
   <div class="sec row2"><button class="btn" data-act="xReport">تقرير ${esc(cc)}</button><button class="btn gh" data-act="xAbs">الغياب اليومي</button></div>
-  <div class="sec card3"><h4>نقط الفروض</h4><select id="expLabel">${exSel}</select><button class="btn" data-act="xExam">تنزيل نقط الفرض</button></div>
+  <div class="sec card3"><h4>نقط الفروض</h4><p class="note">كشف النقط بنموذج المؤسسة: الفرض الأول والثاني والثالث والأنشطة المندمجة.</p><div class="row2"><button class="btn" data-act="xMarks">تصدير كشف النقط</button><button class="btn gh" data-act="impMarks">استيراد كشف النقط</button></div></div>
+  <div class="sec lbl">لائحة بنموذج المؤسسة</div>
+  <div class="sec row2"><button class="btn" data-act="xRosterOff">تصدير كل الأقسام</button><button class="btn gh" data-act="xRosterOffCls">تصدير القسم</button></div>
+  <div class="sec"><button class="btn gh" data-act="impRosterOff">استيراد لائحة بنموذج المؤسسة</button></div>
   <div class="sec lbl">النسخ الاحتياطي</div>
   <div class="sec row2"><button class="btn" data-act="backupX">حفظ نسخة احتياطية</button><button class="btn gh" data-act="restoreX">استعادة نسخة</button></div>
   <div class="sec lbl">إرسال عبر واتساب (PDF)</div>
@@ -703,7 +717,7 @@ function drawSheet(){
   }else if(sh.type==='class'){
     h=`<h3>قسم جديد</h3><input id="inCls" placeholder="مثال: 1AC"><button class="btn" data-act="saveClass">إنشاء</button><button class="btn gh" data-act="close">إلغاء</button>`;
   }else if(sh.type==='tt'){
-    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s),v=cur||{c:'',m:'رياضيات',r:'12'};
+    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s),v=cur||{c:(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:''),m:'رياضيات',r:'12'};
     h=`<h3>${sh.d} · ${slotLbl(sh.s)}</h3><p class="muted">أدخل القسم والمادة والقاعة لهذه الحصة.</p>
     <div class="lbl">القسم</div><input id="ttC" list="ttList" value="${esc(v.c)}" placeholder="مثال: 1APIC-1"><datalist id="ttList">${Object.keys(roster).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div class="lbl">المادة</div><input id="ttM" value="${esc(v.m)}">
@@ -850,6 +864,85 @@ function xExam(share,text){
   const sheet=[['التلميذ','العلامة /20','التاريخ']].concat(rows.map(x=>[x.n,x.v===null?'—':x.v,x.d]),[['Valeur moyenne / القيمة المتوسطة',examAvg(rows),'']]);
   deliver('نقط-'+lab+'-'+c,examHTML(c,lab),[[lab.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),sheet]],share,text);
 }
+const MARK_HEAD=['رقم التلميذ','إسم التلميذ','تاريخ الإزدياد','الفرض الأول','الفرض الثاني','الفرض الثالث','الأنشطة المندمجة','ملاحظات الأستاذ'];
+function marksRows(c){
+  const g=(n,lab)=>{const r=recs.filter(x=>x.cls===c&&x.student===n&&x.type==='devoir'&&x.label===lab).sort(sortDate).pop();return r?r.value:'';};
+  return (roster[c]||[]).map((n,i)=>[i+1,n,'',g(n,'الفرض 1'),g(n,'الفرض 2'),g(n,'الفرض 3'),g(n,'الأنشطة المندمجة'),'']);
+}
+function marksTop(c){
+  return [['نقط المراقبة المستمرة'],[],['المؤسسة',SET.school||''],['الأستاذ',SET.teacher||''],['المادة','الرياضيات'],['القسم',c],['السنة الدراسية',SET.year||''],[]];
+}
+function marksHTML(c){
+  const top=`<table><tbody><tr><th>المؤسسة</th><td>${esc(SET.school||'')}</td><th>الأستاذ</th><td>${esc(SET.teacher||'')}</td></tr><tr><th>المادة</th><td>الرياضيات</td><th>القسم</th><td>${esc(c)}</td></tr><tr><th>السنة الدراسية</th><td colspan="3">${esc(SET.year||'')}</td></tr></tbody></table>`;
+  const body=`<table><thead><tr>${MARK_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${marksRows(c).map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return headDoc('نقط المراقبة المستمرة - '+c, top+body);
+}
+function xMarks(share,text){
+  const c=curCls(); if(!c) return alert('أضف قسما أولا');
+  deliver('نقط-'+c,marksHTML(c),[['نقط المراقبة المستمرة',marksTop(c).concat([MARK_HEAD],marksRows(c))]],share,text);
+}
+function importMarks(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false,defval:''});
+  let c=curCls();
+  rows.forEach(r=>r.forEach((v,j)=>{
+    if(String(v).trim()==='القسم'){const val=String(r.slice(j+1).find(x=>String(x).trim()!=='')||'').trim();if(val&&roster[val])c=val;}
+  }));
+  if(!c) return alert('أضف قسما أولا');
+  const hi=rows.findIndex(r=>r.some(v=>/^(إسم|اسم)\s*التلميذ$|^التلميذ$/.test(String(v).trim())));
+  if(hi<0) return alert('لم يُعثر على عمود أسماء التلاميذ في الملف');
+  const H=rows[hi].map(v=>String(v).trim());
+  let ni=H.findIndex(h=>/^(إسم|اسم)/.test(h)); if(ni<0) ni=H.findIndex(h=>h==='التلميذ');
+  const ci=re=>H.findIndex(h=>re.test(h));
+  const map=[[ci(/الفرض.*(الأول|^الفرض 1$)/),'الفرض 1'],[ci(/الفرض.*(الثاني|^الفرض 2$)/),'الفرض 2'],[ci(/الفرض.*(الثالث|^الفرض 3$)/),'الفرض 3'],[ci(/الأنشطة/),'الأنشطة المندمجة']];
+  const names=new Set(roster[c]||[]);
+  let ok=0,bad=0;
+  rows.slice(hi+1).forEach(r=>{
+    const n=String(r[ni]??'').trim(); if(!n) return;
+    if(!names.has(n)){bad++;return;}
+    map.forEach(([ix,lab])=>{
+      if(ix<0) return;
+      const raw=r[ix]; if(raw===''||raw==null||String(raw).trim()==='-') return;
+      const v=Number(raw); if(isNaN(v)||v<0||v>20){bad++;return;}
+      const old=findRec(c,n,S.date,'devoir',lab);
+      enqueue(()=>putRec(old,{cls:c,student:n,date:S.date,type:'devoir',label:lab,value:v}));ok++;
+    });
+  });
+  alert('تم استيراد '+ok+' نقطة في القسم '+c+(bad?'\nتم تجاهل '+bad+' سطر (اسم غير موجود في القسم أو قيمة غير صالحة)':''));
+  render();
+}
+const ROFF_HEAD=['رقم التلميذ','إسم التلميذ','تاريخ الإزدياد'];
+function rosterOffTop(c){return [['لائحة التلاميذ'],[],['المؤسسة',SET.school||''],['الأستاذ',SET.teacher||''],['المادة','الرياضيات'],['القسم',c],['السنة الدراسية',SET.year||''],[]];}
+function xRosterOff(cls){
+  const list=cls?[cls]:Object.keys(roster);
+  if(!list.some(c=>(roster[c]||[]).length)) return alert('لا يوجد تلاميذ لتصديرهم');
+  const sheets=list.map(c=>[(c.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31))||'قسم',rosterOffTop(c).concat([ROFF_HEAD],(roster[c]||[]).map((n,i)=>[i+1,n,'']))]);
+  const body=list.map(c=>`<h3>القسم ${esc(c)}</h3><table><thead><tr>${ROFF_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${(roster[c]||[]).map((n,i)=>`<tr><td>${i+1}</td><td>${esc(n)}</td><td></td></tr>`).join('')}</tbody></table>`).join('');
+  deliver(cls?'لائحة-'+cls:'لائحة-كل-الأقسام',headDoc('لائحة التلاميذ',body),sheets,false);
+}
+function importRosterOff(wb){
+  let added=0,newC=0,skipped=0;
+  wb.SheetNames.forEach(sn=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,blankrows:false,defval:''});
+    let c=null;
+    rows.forEach(r=>r.forEach((v,j)=>{
+      if(String(v).trim()==='القسم'){const val=String(r.slice(j+1).find(x=>String(x).trim()!=='')||'').trim();if(val)c=val;}
+    }));
+    if(!c) c=sn;
+    const hi=rows.findIndex(r=>r.some(v=>/^(إسم|اسم)\s*التلميذ$|^التلميذ$/.test(String(v).trim())));
+    if(hi<0){skipped++;return;}
+    const H=rows[hi].map(v=>String(v).trim());
+    let ni=H.findIndex(h=>/^(إسم|اسم)/.test(h)); if(ni<0) ni=H.findIndex(h=>h==='التلميذ');
+    if(!roster[c]){roster[c]=[];newC++;}
+    rows.slice(hi+1).forEach(r=>{
+      const n=String(r[ni]??'').trim(); if(!n) return;
+      if(roster[c].includes(n)) skipped++; else {roster[c].push(n);added++;}
+    });
+  });
+  persistRoster();
+  alert('تمت إضافة '+added+' تلميذ'+(newC?'، و'+newC+' قسم جديد':'')+(skipped?'\nتم تجاهل '+skipped+' سطر (مكرر أو غير صالح)':''));
+  render();
+}
 function xAbsence(c,d,share,text){
   const lab={p:'حاضر',a:'غائب',r:'متأخر'};
   const aoa=[['التلميذ','الحالة']].concat((roster[c]||[]).map(n=>{const p=findRec(c,n,d,'presence','');return [n,p?lab[p.value]:'—'];}));
@@ -955,6 +1048,8 @@ fileIn.addEventListener('change',async()=>{
   if(importMode==='restore'){importMode='roster';return restoreFile(f);}
   if(!window.XLSX) return alert('مكتبة Excel غير متاحة، تحقق من الاتصال بالإنترنت');
   const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  if(importMode==='marks'){importMode='roster';return importMarks(wb);}
+  if(importMode==='rosterOff'){importMode='roster';return importRosterOff(wb);}
   if(importMode!=='roster'){const m=importMode;importMode='roster';await importResults(wb,m);return;}
   let fallback=importCls;
   if(!fallback && wb.SheetNames.length===1) fallback=(prompt('اسم القسم لهذه اللائحة؟','')||'').trim();
@@ -1042,7 +1137,7 @@ function drawChart(){
   chartObj=new Chart(cv,{type:t==='hbar'?'bar':t,data:{labels,datasets:[{label,data,backgroundColor:pie?['#25d366','#e53935','#f59e0b']:'#128c7e',borderColor:'#128c7e',tension:.3}]},options:{indexAxis:t==='hbar'?'y':'x',responsive:true,plugins:{legend:{display:pie}},scales:pie?{}:{y:{beginAtZero:true}}}});
 }
 /* ---------- أحداث ---------- */
-const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT'];
+const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT','xMarks','xRosterOff','xRosterOffCls','ttCls','xTTcls'];
 document.addEventListener('click',async e=>{
   if(e.target.id==='ov'){closeSheet();return;}
   const nb=e.target.closest('.nav button');
@@ -1122,6 +1217,11 @@ document.addEventListener('click',async e=>{
   else if(a==='logout'){localStorage.removeItem(SESS);S.cls=null;S.tab='home';render();}
   else if(a==='xAbs'){xAbsence(curCls(),S.date,false);}
   else if(a==='xExam'){xExam(false);}
+  else if(a==='xMarks'){xMarks(false);}
+  else if(a==='xRosterOff'){xRosterOff(null);}
+  else if(a==='xRosterOffCls'){xRosterOff(curCls());}
+  else if(a==='impRosterOff'){importMode='rosterOff';fileIn.click();}
+  else if(a==='impMarks'){importMode='marks';fileIn.click();}
   else if(a==='xTT'){xTT(false);}
   else if(a==='backupX'){backupX();}
   else if(a==='restoreX'){importMode='restore';fileIn.click();}
@@ -1153,6 +1253,8 @@ document.addEventListener('click',async e=>{
     SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s));
     persistTT();closeSheet();render();
   }
+  else if(a==='ttCls'){S.ttCls=t.dataset.v;render();}
+  else if(a==='xTTcls'){xTT(false,null,S.ttCls==='__all__'?null:S.ttCls);}
   else if(a==='clearTT'){
     if(!confirm('مسح الجدول كله على هذا الجهاز؟')) return;
     SET.tt=[];persistTT();render();
