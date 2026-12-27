@@ -332,11 +332,13 @@ function dashHTML(){
   const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
   return `<img class="cover" src="${COVER}" alt=""><div class="cards" style="padding:12px 14px 0">${card(ks.length,'عدد الأقسام')}${card(all,'عدد التلاميذ')}${card(pr.length?Math.round(pp/pr.length*100)+'%':'—','نسبة الحضور')}${card(ab,'الغيابات')}${card(bav===null?'—':bav.toFixed(1)+'/5','متوسط السلوك')}${card(gav===null?'—':gav.toFixed(1)+'/20','متوسط النقط')}</div>`;
 }
+const PALETTE=['#0b7a6e','#7c3aed','#db2777','#ea580c','#2563eb','#65a30d','#0891b2','#be123c'];
+function colorOf(c){let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%997;return PALETTE[h%PALETTE.length];}
 function viewHome(){
   const ks=Object.keys(roster);
   const intro=dashHTML()+todayHTML()+`<div class="sec"><div class="greet">${esc(SET.teacher?'مرحبا، '+SET.teacher:'مرحبا بك')}</div><div class="muted">أضف قسما، أو استورد لائحة كاملة من ملف Excel بدل كتابة التلاميذ واحدا واحدا.</div><div class="row2"><button class="btn" data-act="importHome">استيراد لائحة من Excel</button><button class="btn gh" data-act="xRoster">تصدير اللائحة (Excel)</button></div><div class="row2"><button class="btn gh" data-act="tplX">تنزيل نموذج Excel</button></div></div>`;
   if(!ks.length) return intro+`<div class="empty">لا توجد أقسام بعد.</div>`;
-  return intro+ks.map(c=>{const cs=classStats(c);return `<div class="item" data-act="open" data-cls="${esc(c)}"><div class="av ${cs.avg===null?'':cs.avg>=SET.pass?'ok':'bad'}">${esc(c.slice(0,2))}</div><div class="grow"><div class="name">${esc(c)}</div><div class="sub">${cs.count} تلميذ · الحضور ${cs.att===null?'—':cs.att+'%'}</div></div></div>`;}).join('');
+  return intro+ks.map(c=>{const cs=classStats(c);return `<div class="item" data-act="open" data-cls="${esc(c)}"><div class="av" style="background:linear-gradient(135deg,${colorOf(c)},${colorOf(c)}cc)">${esc(c.slice(0,2))}</div><div class="grow"><div class="name">${esc(c)}</div><div class="sub">${cs.count} تلميذ · الحضور ${cs.att===null?'—':cs.att+'%'}</div></div></div>`;}).join('');
 }
 function absSummary(){
   const names=(roster[S.cls]||[]).filter(n=>{const p=findRec(S.cls,n,S.date,'presence','');return p&&p.value==='a';});
@@ -585,17 +587,18 @@ function viewTT(){
   const cc=S.ttCls, L=SET.tt.filter(x=>cc==='__all__'||x.c===cc);
   const pal=['#0b7a6e','#7c3aed','#db2777','#ea580c','#2563eb','#65a30d','#0891b2','#be123c'];
   const colorOf=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%997;return pal[h%pal.length];};
+  const cf=x=>cc==='__all__'?colorOf(x.c):colorOf(x.m);
   const cell=(d,sl)=>{
-    const x=L.find(t=>t.d===d&&t.s===sl);
-    return x?`<div class="tcell" style="border-color:${colorOf(x.m)}" data-act="editTT" data-d="${d}" data-s="${sl}"><b style="color:${colorOf(x.m)}">${esc(x.c)}</b><small>${esc(x.m)}${x.r?' · '+esc(x.r):''}</small></div>`
+    const xs=L.filter(t=>t.d===d&&t.s===sl);
+    return xs.length?xs.map(x=>`<div class="tcell" style="border-color:${cf(x)}" data-act="editTT" data-d="${d}" data-s="${sl}" data-c="${esc(x.c)}"><b style="color:${cf(x)}">${esc(x.c)}</b><small>${esc(x.m)}${x.r?' · '+esc(x.r):''}</small></div>`).join('')
       :`<div class="tcell empty" data-act="editTT" data-d="${d}" data-s="${sl}">+</div>`;
   };
   const head=`<tr><th class="dy">اليوم</th>${SLOTS.slice(0,4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}<th class="brk">☕</th>${SLOTS.slice(4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}</tr>`;
   const rows=DAYS.map((d,i)=>`<tr class="${i===todayIdx?'today':''}"><th class="dy">${d}</th>${SLOTS.slice(0,4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}<td class="brk"></td>${SLOTS.slice(4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}</tr>`).join('');
-  const chips=`<div class="chips"><button class="chipbtn ${cc==='__all__'?'on':''}" data-act="ttCls" data-v="__all__">جدولي (الكل)</button>${classes.map(c=>`<button class="chipbtn ${c===cc?'on':''}" data-act="ttCls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+  const chips=`<div class="chips"><button class="chipbtn ${cc==='__all__'?'on':''}" data-act="ttCls" data-v="__all__">جدولي (الكل)</button>${classes.map(c=>`<button class="chipbtn ${c===cc?'on':''}" style="border-color:${colorOf(c)};color:${colorOf(c)}" data-act="ttCls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
   const morning=L.filter(x=>+x.s.slice(0,2)<12).length,evening=L.length-morning,days=new Set(L.map(x=>x.d)).size;
   const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="sec">${chips}</div><div class="sec card3"><h4>المواد</h4><div class="chips">${(SET.subjects||[]).map(x=>`<span class="chipbtn" style="border-color:${colorOf(x)};color:${colorOf(x)}">${esc(x)}</span>`).join('')}</div><div class="row2" style="margin-top:8px"><input id="newSub" placeholder="أضف مادة جديدة"><button class="btn" data-act="addSub">إضافة المادة</button></div></div><div class="sec"><p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
+  return `<div class="sec"><h3 style="margin:0 0 6px">استعمال الزمن للأستاذ ${esc(SET.teacher||'')}</h3></div><div class="sec">${chips}</div><div class="sec card3"><h4>المواد</h4><div class="chips">${(SET.subjects||[]).map(x=>`<span class="chipbtn" style="border-color:${colorOf(x)};color:${colorOf(x)}">${esc(x)}</span>`).join('')}</div><div class="row2" style="margin-top:8px"><input id="newSub" placeholder="أضف مادة جديدة"><button class="btn" data-act="addSub">إضافة المادة</button></div></div><div class="sec"><p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
   <div class="cards" style="padding:10px 14px 0">${card(L.length,'حصص أسبوعية')}${card(days,'أيام الدراسة')}${card(morning,'حصص الصباح')}${card(evening,'حصص المساء')}</div>
   <div class="sec"><div class="tablewrap"><table class="tg"><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>
   <div class="sec row2"><button class="btn gh" data-act="xTT">تنزيل الجدول كاملا</button>${cc!=='__all__'?`<button class="btn" data-act="xTTcls">تنزيل جدول ${esc(cc)}</button>`:''}</div>
@@ -608,7 +611,7 @@ function normTT(list){
   list.forEach(x=>{
     const st=slotStart(x.s),en=slotEnd(x.s);
     const parts=SLOTS.filter(sl=>slotStart(sl)>=st&&slotEnd(sl)<=en);
-    (parts.length?parts:[x.s]).forEach(sl=>map.set(x.d+'|'+sl,{...x,s:sl}));
+    (parts.length?parts:[x.s]).forEach(sl=>map.set(x.c+'|'+x.d+'|'+sl,{...x,s:sl}));
   });
   return [...map.values()];
 }
@@ -734,7 +737,7 @@ function drawSheet(){
   }else if(sh.type==='class'){
     h=`<h3>قسم جديد</h3><input id="inCls" placeholder="مثال: 1AC"><button class="btn" data-act="saveClass">إنشاء</button><button class="btn gh" data-act="close">إلغاء</button>`;
   }else if(sh.type==='tt'){
-    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s),v=cur||{c:(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:''),m:'رياضيات',r:'12'};
+    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s&&t.c===(sh.c||'')),v=cur||{c:(sh.c||(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:'')),m:'رياضيات',r:'12'};
     h=`<h3>${sh.d} · ${slotLbl(sh.s)}</h3><p class="muted">أدخل القسم والمادة والقاعة لهذه الحصة.</p>
     <div class="lbl">القسم</div><input id="ttC" list="ttList" value="${esc(v.c)}" placeholder="مثال: 1APIC-1"><datalist id="ttList">${Object.keys(roster).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div class="lbl">المادة</div><div class="chips" style="margin:4px 0 8px">${(SET.subjects||[]).map(x=>`<button class="chipbtn ${x===v.m?'on':''}" data-act="pickSub" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><input id="ttM" list="ttSub" value="${esc(v.m)}" placeholder="اختر أو اكتب مادة جديدة"><datalist id="ttSub">${(SET.subjects||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -1256,18 +1259,18 @@ document.addEventListener('click',async e=>{
   else if(a==='delTT'){
     SET.tt.splice(Number(t.dataset.i),1);persistTT();render();
   }
-  else if(a==='editTT'){openSheet({type:'tt',d:t.dataset.d,s:t.dataset.s});}
+  else if(a==='editTT'){const cc=S.ttCls&&S.ttCls!=='__all__'?S.ttCls:'';openSheet({type:'tt',d:t.dataset.d,s:t.dataset.s,c:t.dataset.c||cc});}
   else if(a==='saveTT1'){
     const c=$('#ttC').value.trim();
     if(!c) return alert('اكتب القسم أولا');
     const sh=S.sheet;
-    SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s));
+    const orig=sh.c||'';SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&(x.c===orig||x.c===c)));
     const m=$('#ttM').value.trim();if(m&&!(SET.subjects||[]).includes(m)){SET.subjects=[...(SET.subjects||[]),m];}SET.tt.push({d:sh.d,s:sh.s,c,m,r:$('#ttR').value.trim()});
     persistTT();closeSheet();render();
   }
   else if(a==='delTT1'){
     const sh=S.sheet;
-    SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s));
+    SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&x.c===(sh.c||'')));
     persistTT();closeSheet();render();
   }
   else if(a==='ttCls'){S.ttCls=t.dataset.v;render();}
