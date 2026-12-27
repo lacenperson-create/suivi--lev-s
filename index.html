@@ -259,7 +259,7 @@ const TT0=[
 ['الجمعة','08:00-09:00','1APIC-1','رياضيات','12'],['الجمعة','09:00-10:00','1APIC-2','رياضيات','12'],['الجمعة','10:00-11:00','1APIC-3','رياضيات','12'],
 ['السبت','09:00-10:00','1APIC-1','رياضيات','12'],['السبت','10:00-11:00','1APIC-2','رياضيات','12']];
 const DAYS=['الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const DEF={teacher:'',school:'',year:'',w:{devoir:50,cahier:20,participation:15,comportement:15},pass:10,abs:5,theme:'auto',photo:'',logo:'',tt:[]};
+const DEF={teacher:'',school:'',year:'',w:{devoir:50,cahier:20,participation:15,comportement:15},pass:10,abs:5,theme:'auto',photo:'',logo:'',tt:[],subjects:['رياضيات','دعم الرياضيات']};
 let SET=JSON.parse(JSON.stringify(DEF));
 let W={...DEF.w};
 function applySettings(){
@@ -594,17 +594,22 @@ function viewTT(){
   const chips=`<div class="chips"><button class="chipbtn ${cc==='__all__'?'on':''}" data-act="ttCls" data-v="__all__">جدولي (الكل)</button>${classes.map(c=>`<button class="chipbtn ${c===cc?'on':''}" data-act="ttCls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
   const morning=L.filter(x=>+x.s.slice(0,2)<12).length,evening=L.length-morning,days=new Set(L.map(x=>x.d)).size;
   const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="sec">${chips}<p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
+  return `<div class="sec">${chips}</div><div class="sec card3"><h4>المواد</h4><div class="chips">${(SET.subjects||[]).map(x=>`<span class="chipbtn">${esc(x)}</span>`).join('')}</div><div class="row2" style="margin-top:8px"><input id="newSub" placeholder="أضف مادة جديدة"><button class="btn" data-act="addSub">إضافة المادة</button></div></div><div class="sec"><p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
   <div class="cards" style="padding:10px 14px 0">${card(L.length,'حصص أسبوعية')}${card(days,'أيام الدراسة')}${card(morning,'حصص الصباح')}${card(evening,'حصص المساء')}</div>
   <div class="sec"><div class="tablewrap"><table class="tg"><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>
   <div class="sec row2"><button class="btn gh" data-act="xTT">تنزيل الجدول كاملا</button>${cc!=='__all__'?`<button class="btn" data-act="xTTcls">تنزيل جدول ${esc(cc)}</button>`:''}</div>
   <div class="sec"><button class="btn red" data-act="clearTT">مسح الجدول كله</button></div>`;
 }
+function slotNow(sl){
+  const[a,b]=sl.split('-');const n=new Date();const t=n.getHours()*60+n.getMinutes();
+  const[h1,m1]=a.split(':').map(Number),[h2,m2]=b.split(':').map(Number);
+  return t>=h1*60+m1&&t<h2*60+m2;
+}
 function todayHTML(){
   const names=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const d=names[new Date().getDay()];
   const list=SET.tt.filter(x=>x.d===d).sort((a,b)=>a.s.localeCompare(b.s));
-  return `<div class="sec card3"><h4>حصص اليوم (${d})</h4>${list.length?list.map(x=>`<div class="ck"><b>${x.s}</b> · ${esc(x.c)} · ${esc(x.m)} · ${esc(x.r)}</div>`).join(''):'<p class="note">لا توجد حصص اليوم</p>'}</div>`;
+  return `<div class="sec card3"><h4>حصص اليوم (${d})</h4>${list.length?list.map(x=>`<div class="ck"><b>${x.s}</b> · ${esc(x.c)} · ${esc(x.m)} · ${esc(x.r)}${slotNow(x.s)?' <span class="badge b-p">الآن</span>':''}</div>`).join(''):'<p class="note">لا توجد حصص اليوم</p>'}</div>`;
 }
 function viewBulk(){
   const st=roster[S.cls]||[];
@@ -720,7 +725,7 @@ function drawSheet(){
     const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s),v=cur||{c:(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:''),m:'رياضيات',r:'12'};
     h=`<h3>${sh.d} · ${slotLbl(sh.s)}</h3><p class="muted">أدخل القسم والمادة والقاعة لهذه الحصة.</p>
     <div class="lbl">القسم</div><input id="ttC" list="ttList" value="${esc(v.c)}" placeholder="مثال: 1APIC-1"><datalist id="ttList">${Object.keys(roster).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="lbl">المادة</div><input id="ttM" value="${esc(v.m)}">
+    <div class="lbl">المادة</div><div class="chips" style="margin:4px 0 8px">${(SET.subjects||[]).map(x=>`<button class="chipbtn ${x===v.m?'on':''}" data-act="pickSub" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><input id="ttM" list="ttSub" value="${esc(v.m)}" placeholder="اختر أو اكتب مادة جديدة"><datalist id="ttSub">${(SET.subjects||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     <div class="lbl">القاعة</div><input id="ttR" value="${esc(v.r)}">
     <button class="btn" data-act="saveTT1">حفظ الحصة</button>
     ${cur?'<button class="btn red" data-act="delTT1">حذف الحصة</button>':''}
@@ -1137,7 +1142,7 @@ function drawChart(){
   chartObj=new Chart(cv,{type:t==='hbar'?'bar':t,data:{labels,datasets:[{label,data,backgroundColor:pie?['#25d366','#e53935','#f59e0b']:'#128c7e',borderColor:'#128c7e',tension:.3}]},options:{indexAxis:t==='hbar'?'y':'x',responsive:true,plugins:{legend:{display:pie}},scales:pie?{}:{y:{beginAtZero:true}}}});
 }
 /* ---------- أحداث ---------- */
-const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT','xMarks','xRosterOff','xRosterOffCls','ttCls','xTTcls'];
+const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT','xMarks','xRosterOff','xRosterOffCls','ttCls','xTTcls','addSub','pickSub'];
 document.addEventListener('click',async e=>{
   if(e.target.id==='ov'){closeSheet();return;}
   const nb=e.target.closest('.nav button');
@@ -1245,7 +1250,7 @@ document.addEventListener('click',async e=>{
     if(!c) return alert('اكتب القسم أولا');
     const sh=S.sheet;
     SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s));
-    SET.tt.push({d:sh.d,s:sh.s,c,m:$('#ttM').value.trim(),r:$('#ttR').value.trim()});
+    const m=$('#ttM').value.trim();if(m&&!(SET.subjects||[]).includes(m)){SET.subjects=[...(SET.subjects||[]),m];}SET.tt.push({d:sh.d,s:sh.s,c,m,r:$('#ttR').value.trim()});
     persistTT();closeSheet();render();
   }
   else if(a==='delTT1'){
@@ -1254,6 +1259,13 @@ document.addEventListener('click',async e=>{
     persistTT();closeSheet();render();
   }
   else if(a==='ttCls'){S.ttCls=t.dataset.v;render();}
+  else if(a==='addSub'){
+    const v=($('#newSub')||{}).value||'';const m=v.trim();
+    if(!m) return alert('اكتب اسم المادة');
+    if(!(SET.subjects||[]).includes(m)) SET.subjects=[...(SET.subjects||[]),m];
+    persistTT();render();
+  }
+  else if(a==='pickSub'){const f=$('#ttM');if(f){f.value=t.dataset.v;}}
   else if(a==='xTTcls'){xTT(false,null,S.ttCls==='__all__'?null:S.ttCls);}
   else if(a==='clearTT'){
     if(!confirm('مسح الجدول كله على هذا الجهاز؟')) return;
