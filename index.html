@@ -239,6 +239,7 @@ tr.abs td{background:#fde047;color:#422006;font-weight:700}
     <button data-tab="stats"><span>📊</span>الإحصائيات</button>
     <button data-tab="export"><span>📤</span>التصدير</button>
     
+    <button data-tab="club"><span>🏆</span>النادي</button>
     <button data-tab="tt"><span>🗓️</span>الجدول</button>
     <button data-tab="settings"><span>⚙️</span>الإعدادات</button>
   </div>
@@ -259,7 +260,7 @@ const TT0=[
 ['الجمعة','08:00-09:00','1APIC-1','رياضيات','12'],['الجمعة','09:00-10:00','1APIC-2','رياضيات','12'],['الجمعة','10:00-11:00','1APIC-3','رياضيات','12'],
 ['السبت','09:00-10:00','1APIC-1','رياضيات','12'],['السبت','10:00-11:00','1APIC-2','رياضيات','12']];
 const DAYS=['الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const DEF={teacher:'',school:'',year:'',w:{devoir:50,cahier:20,participation:15,comportement:15},pass:10,abs:5,theme:'auto',photo:'',logo:'',tt:[],subjects:['رياضيات','دعم الرياضيات']};
+const DEF={teacher:'',school:'',year:'',w:{devoir:50,cahier:20,participation:15,comportement:15},pass:10,abs:5,theme:'auto',photo:'',logo:'',tt:[],subjects:['رياضيات','دعم الرياضيات'],club:{name:'النادي',members:[],rec:[]}};
 let SET=JSON.parse(JSON.stringify(DEF));
 let W={...DEF.w};
 function applySettings(){
@@ -268,6 +269,7 @@ function applySettings(){
 }
 function loadSettings(){
   try{Object.assign(SET,JSON.parse(localStorage.getItem(SKEY)||'{}'));}catch(e){}
+  try{const t=JSON.parse(localStorage.getItem('suivi-tt')||'null');if(t){SET.tt=t.tt||[];if(t.subjects)SET.subjects=t.subjects;SET.csubjects=t.csubjects||[];if(t.club)SET.club=t.club;}}catch(e){}
   SET.tt=normTT(SET.tt||[]);
   applySettings();
 }
@@ -562,32 +564,40 @@ function examHTML(c,lab){
   return headDoc(lab+' - القسم '+c,tb);
 }
 function persistTT(){
+  try{localStorage.setItem('suivi-tt',JSON.stringify({tt:SET.tt,subjects:SET.subjects,csubjects:SET.csubjects,club:SET.club}));}
+  catch(e){alert('تعذر حفظ الجدول: مساحة التخزين في المتصفح ممتلئة. احذف الصور الكبيرة من الإعدادات أو صدّر نسخة احتياطية.');}
   try{localStorage.setItem(SKEY,JSON.stringify(SET));}catch(e){}
 }
 function slotsOf(){return [...new Set(SET.tt.map(x=>x.s))].sort();}
 function ttHTML(cls){
-  const L=cls?SET.tt.filter(x=>x.c===cls):SET.tt;
+  const L=SET.tt.filter(x=>scOf(x)===TSC()&&(!cls||x.c===cls));
   const cell=(d,sl)=>L.filter(x=>x.d===d&&x.s===sl).map(x=>`<b>${esc(x.c)}</b><br>${esc(x.m)} · ${esc(x.r)}`).join('<hr>');
   const th=`<th>اليوم</th>${SLOTS.slice(0,4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}<th>استراحة</th>${SLOTS.slice(4).map(sl=>`<th>${slotLbl(sl)}</th>`).join('')}`;
   const tr=DAYS.map(d=>`<tr><td><b>${d}</b></td>${SLOTS.slice(0,4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}<td></td>${SLOTS.slice(4).map(sl=>`<td>${cell(d,sl)}</td>`).join('')}</tr>`).join('');
   return headDoc('جدول الحصص'+(cls?' - القسم '+cls:''),`<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`);
 }
 function ttSheet(cls){
-  const L=cls?SET.tt.filter(x=>x.c===cls):SET.tt;
+  const L=SET.tt.filter(x=>scOf(x)===TSC()&&(!cls||x.c===cls));
   return [['اليوم',...SLOTS.map(slotLbl)]].concat(DAYS.map(d=>[d,...SLOTS.map(sl=>L.filter(x=>x.d===d&&x.s===sl).map(x=>x.c+' - '+x.m).join(' + '))]));
 }
 function xTT(share,text,cls){ deliver('جدول-'+(cls||'الحصص'),ttHTML(cls),[['الجدول',ttSheet(cls)]],share,text); }
 const SLOTS=['08:00-09:00','09:00-10:00','10:00-11:00','11:00-12:00','14:00-15:00','15:00-16:00','16:00-17:00','17:00-18:00'];
 const slotLbl=sl=>sl.slice(0,2)+'–'+sl.slice(6,8);
+const TSC=()=>S.ttScope||'teacher';
+const scOf=x=>x.sc||'teacher';
+const subList=()=>TSC()==='class'?(SET.csubjects||[]):(SET.subjects||[]);
+const setSubList=arr=>{if(TSC()==='class')SET.csubjects=arr;else SET.subjects=arr;};
+const SUBPAL=['#0b7a6e','#7c3aed','#db2777','#ea580c','#2563eb','#65a30d','#0891b2','#be123c','#ca8a04','#4f46e5','#059669','#9333ea'];
+function subColor(name){const i=subList().indexOf(name);return i>=0?SUBPAL[i%SUBPAL.length]:colorOf(name);}
 function viewTT(){
   const todayIdx=(new Date().getDay()+6)%7;
   const classes=[...new Set([...Object.keys(roster),...SET.tt.map(x=>x.c)])];
   if(!S.ttCls) S.ttCls='__all__';
   if(S.ttCls!=='__all__'&&!classes.includes(S.ttCls)) S.ttCls='__all__';
-  const cc=S.ttCls, L=SET.tt.filter(x=>cc==='__all__'||x.c===cc);
+  const cc=S.ttCls, L=SET.tt.filter(x=>scOf(x)===TSC()&&(cc==='__all__'||x.c===cc));
   const pal=['#0b7a6e','#7c3aed','#db2777','#ea580c','#2563eb','#65a30d','#0891b2','#be123c'];
   const colorOf=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%997;return pal[h%pal.length];};
-  const cf=x=>cc==='__all__'?colorOf(x.c):colorOf(x.m);
+  const cf=x=>cc==='__all__'?colorOf(x.c):subColor(x.m);
   const cell=(d,sl)=>{
     const xs=L.filter(t=>t.d===d&&t.s===sl);
     return xs.length?xs.map(x=>`<div class="tcell" style="border-color:${cf(x)}" data-act="editTT" data-d="${d}" data-s="${sl}" data-c="${esc(x.c)}"><b style="color:${cf(x)}">${esc(x.c)}</b><small>${esc(x.m)}${x.r?' · '+esc(x.r):''}</small></div>`).join('')
@@ -598,7 +608,7 @@ function viewTT(){
   const chips=`<div class="chips"><button class="chipbtn ${cc==='__all__'?'on':''}" data-act="ttCls" data-v="__all__">جدولي (الكل)</button>${classes.map(c=>`<button class="chipbtn ${c===cc?'on':''}" style="border-color:${colorOf(c)};color:${colorOf(c)}" data-act="ttCls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
   const morning=L.filter(x=>+x.s.slice(0,2)<12).length,evening=L.length-morning,days=new Set(L.map(x=>x.d)).size;
   const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="sec"><h3 style="margin:0 0 6px">استعمال الزمن للأستاذ ${esc(SET.teacher||'')}</h3></div><div class="sec">${chips}</div><div class="sec card3"><h4>المواد</h4><div class="chips">${(SET.subjects||[]).map(x=>`<span class="chipbtn" style="border-color:${colorOf(x)};color:${colorOf(x)}">${esc(x)}</span>`).join('')}</div><div class="row2" style="margin-top:8px"><input id="newSub" placeholder="أضف مادة جديدة"><button class="btn" data-act="addSub">إضافة المادة</button></div></div><div class="sec"><p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
+  return `<div class="sec"><h3 style="margin:0 0 6px">${TSC()==='class'?'جداول الأقسام':'استعمال الزمن للأستاذ '+esc(SET.teacher||'')}</h3></div><div class="sec"><div class="chips">${[['teacher','جدولي (الأستاذ)'],['class','جداول الأقسام']].map(([v,l])=>`<button class="chipbtn ${TSC()===v?'on':''}" data-act="ttScope" data-v="${v}">${l}</button>`).join('')}</div></div><div class="sec">${chips}</div><div class="sec card3"><h4>المواد</h4><div class="chips">${subList().map(x=>`<span class="chipbtn" style="border-color:${subColor(x)};color:${subColor(x)}">${esc(x)}</span>`).join('')}</div><div class="row2" style="margin-top:8px"><input id="newSub" placeholder="أضف مادة جديدة"><button class="btn" data-act="addSub">إضافة المادة</button></div></div><div class="sec"><p class="muted" style="margin:8px 0 0">${cc!=='__all__'?'جدول القسم '+esc(cc)+'. ':'جدولك الأسبوعي الكامل. '}اضغط على أي خانة لإضافة حصة أو تعديلها.</p></div>
   <div class="cards" style="padding:10px 14px 0">${card(L.length,'حصص أسبوعية')}${card(days,'أيام الدراسة')}${card(morning,'حصص الصباح')}${card(evening,'حصص المساء')}</div>
   <div class="sec"><div class="tablewrap"><table class="tg"><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>
   <div class="sec row2"><button class="btn gh" data-act="xTT">تنزيل الجدول كاملا</button>${cc!=='__all__'?`<button class="btn" data-act="xTTcls">تنزيل جدول ${esc(cc)}</button>`:''}</div>
@@ -611,7 +621,7 @@ function normTT(list){
   list.forEach(x=>{
     const st=slotStart(x.s),en=slotEnd(x.s);
     const parts=SLOTS.filter(sl=>slotStart(sl)>=st&&slotEnd(sl)<=en);
-    (parts.length?parts:[x.s]).forEach(sl=>map.set(x.c+'|'+x.d+'|'+sl,{...x,s:sl}));
+    (parts.length?parts:[x.s]).forEach(sl=>map.set(scOf(x)+'|'+x.c+'|'+x.d+'|'+sl,{...x,s:sl,sc:scOf(x)}));
   });
   return [...map.values()];
 }
@@ -623,7 +633,7 @@ function slotNow(sl){
 function todayHTML(){
   const names=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const d=names[new Date().getDay()];
-  const list=SET.tt.filter(x=>x.d===d).sort((a,b)=>a.s.localeCompare(b.s));
+  const list=SET.tt.filter(x=>x.d===d&&scOf(x)==='teacher').sort((a,b)=>a.s.localeCompare(b.s));
   return `<div class="sec card3"><h4>حصص اليوم (${d})</h4>${list.length?list.map(x=>`<div class="ck"><b>${x.s}</b> · ${esc(x.c)} · ${esc(x.m)} · ${esc(x.r)}${slotNow(x.s)?' <span class="badge b-p">الآن</span>':''}</div>`).join(''):'<p class="note">لا توجد حصص اليوم</p>'}</div>`;
 }
 function viewBulk(){
@@ -737,14 +747,32 @@ function drawSheet(){
   }else if(sh.type==='class'){
     h=`<h3>قسم جديد</h3><input id="inCls" placeholder="مثال: 1AC"><button class="btn" data-act="saveClass">إنشاء</button><button class="btn gh" data-act="close">إلغاء</button>`;
   }else if(sh.type==='tt'){
-    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s&&t.c===(sh.c||'')),v=cur||{c:(sh.c||(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:'')),m:'رياضيات',r:'12'};
+    const cur=SET.tt.find(t=>t.d===sh.d&&t.s===sh.s&&t.c===(sh.c||'')&&scOf(t)===TSC()),v=cur||{c:(sh.c||(S.ttCls&&S.ttCls!=='__all__'?S.ttCls:'')),m:'رياضيات',r:'12'};
     h=`<h3>${sh.d} · ${slotLbl(sh.s)}</h3><p class="muted">أدخل القسم والمادة والقاعة لهذه الحصة.</p>
     <div class="lbl">القسم</div><input id="ttC" list="ttList" value="${esc(v.c)}" placeholder="مثال: 1APIC-1"><datalist id="ttList">${Object.keys(roster).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="lbl">المادة</div><div class="chips" style="margin:4px 0 8px">${(SET.subjects||[]).map(x=>`<button class="chipbtn ${x===v.m?'on':''}" data-act="pickSub" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><input id="ttM" list="ttSub" value="${esc(v.m)}" placeholder="اختر أو اكتب مادة جديدة"><datalist id="ttSub">${(SET.subjects||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="lbl">المادة</div><div class="chips" style="margin:4px 0 8px">${subList().map(x=>`<button class="chipbtn ${x===v.m?'on':''}" data-act="pickSub" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><input id="ttM" list="ttSub" value="${esc(v.m)}" placeholder="اختر أو اكتب مادة جديدة"><datalist id="ttSub">${subList().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     <div class="lbl">القاعة</div><input id="ttR" value="${esc(v.r)}">
     <button class="btn" data-act="saveTT1">حفظ الحصة</button>
     ${cur?'<button class="btn red" data-act="delTT1">حذف الحصة</button>':''}
     <button class="btn gh" data-act="close">إلغاء</button>`;
+  }else if(sh.type==='clubAdd'){
+    h=`<h3>إضافة عضو إلى النادي</h3>
+    <div class="lbl">الاسم</div><input id="cmName" placeholder="اسم التلميذ">
+    <div class="lbl">القسم</div><input id="cmCls" list="cmList" placeholder="مثال: 1APIC-1"><datalist id="cmList">${Object.keys(roster).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <button class="btn" data-act="clubAddOne">إضافة العضو</button>
+    <button class="btn gh" data-act="close">تم</button>`;
+  }else if(sh.type==='club'){
+    const m=(clubData().members||[]).find(x=>x.k===sh.k);
+    if(!m){closeSheet();return;}
+    const C=clubData(),cur=t=>(C.rec||[]).find(r=>r.k===sh.k&&r.d===S.date&&r.t===t);
+    const seg=(t,opts)=>{const c=cur(t);return `<div class="seg">${opts.map(o=>`<button class="${c&&String(c.v)===String(o[0])?'on':''} ${o[2]||''}" data-act="clubSet" data-t="${t}" data-v="${o[0]}" data-k="${esc(sh.k)}">${o[1]}</button>`).join('')}</div>`;};
+    const nums=[0,1,2,3,4,5].map(i=>[i,i]);
+    h=`<h3>${esc(m.n)}</h3><div class="muted">${esc(m.cls)} · ${S.date}</div>
+    <div class="lbl">الحضور في النادي</div>${seg('att',[['p','حاضر','p'],['a','غائب','a'],['r','متأخر','r']])}
+    <div class="lbl">السلوك /5</div>${seg('beh',nums)}
+    <div class="lbl">النشاط في النادي /5</div>${seg('act',nums)}
+    <button class="btn red" data-act="clubRemove" data-k="${esc(sh.k)}">إزالة من النادي</button>
+    <button class="btn gh" data-act="close">تم</button>`;
   }else if(sh.type==='students'){
     h=`<h3>إضافة تلاميذ</h3><p class="muted">اكتب اسم تلميذ في كل سطر</p><textarea id="inSt"></textarea><button class="btn" data-act="saveSt">إضافة</button><button class="btn gh" data-act="close">إلغاء</button>`;
   }
@@ -1059,6 +1087,52 @@ async function restoreFile(f){
     alert('تمت استعادة النسخة');render();
   }catch(e){ alert('تعذر قراءة الملف: '+(e.message||e)); }
 }
+function clubData(){return SET.club||{name:'النادي',members:[],rec:[]};}
+function clubStats(k){
+  const R=(clubData().rec||[]).filter(r=>r.k===k);
+  const avg=t=>{const a=R.filter(r=>r.t===t);return a.length?a.reduce((x,r)=>x+r.v,0)/a.length:null;};
+  return {ab:R.filter(r=>r.t==='att'&&r.v==='a').length,re:R.filter(r=>r.t==='att'&&r.v==='r').length,beh:avg('beh'),act:avg('act')};
+}
+function setClub(k,t,v){
+  const C=clubData();
+  C.rec=(C.rec||[]).filter(r=>!(r.k===k&&r.d===S.date&&r.t===t));
+  if(v!==null&&v!==undefined&&v!=='') C.rec.push({k,d:S.date,t,v});
+  SET.club=C;persistTT();
+}
+function viewClub(){
+  const C=clubData(),ms=C.members||[],rec=C.rec||[];
+  const att=rec.filter(r=>r.t==='att');
+  const attPct=att.length?Math.round(att.filter(r=>r.v==='p').length/att.length*100):null;
+  const bev=rec.filter(r=>r.t==='beh'),bavg=bev.length?bev.reduce((a,r)=>a+r.v,0)/bev.length:null;
+  const acv=rec.filter(r=>r.t==='act'),aavg=acv.length?acv.reduce((a,r)=>a+r.v,0)/acv.length:null;
+  const card=(v,l)=>`<div class="card2"><b>${v}</b><span>${l}</span></div>`;
+  const rows=ms.map(m=>{
+    const st=clubStats(m.k),today=rec.find(r=>r.k===m.k&&r.d===S.date&&r.t==='att');
+    return `<div class="item" data-act="clubOpen" data-k="${esc(m.k)}"><div class="av" style="background:${colorOf(m.cls)}">${esc(m.n.charAt(0))}</div><div class="grow"><div class="name">${esc(m.n)}</div><div class="sub">${esc(m.cls)} · غيابات ${st.ab} · سلوك ${st.beh===null?'—':st.beh.toFixed(1)} · نشاط ${st.act===null?'—':st.act.toFixed(1)}</div></div>${today?`<span class="badge ${PRES[today.v][1]}">${PRES[today.v][0]}</span>`:''}</div>`;
+  }).join('');
+  return `<div class="sec card3"><h4>اسم النادي</h4><input id="clubName" value="${esc(C.name||'')}" placeholder="مثال: نادي الرياضيات"></div>
+  <div class="cards" style="padding:10px 14px 0">${card(ms.length,'الأعضاء')}${card(attPct===null?'—':attPct+'%','الحضور')}${card(bavg===null?'—':bavg.toFixed(1),'متوسط السلوك')}${card(aavg===null?'—':aavg.toFixed(1),'متوسط النشاط')}</div>
+  <div class="sec row2"><button class="btn" data-act="clubAddOpen">إضافة تلاميذ</button></div>
+  <div class="sec lbl">الأعضاء (${ms.length}) · اضغط عضوا لتسجيل حضوره وسلوكه ونشاطه</div>${rows||'<div class="empty">لا يوجد أعضاء بعد. اضغط إضافة تلاميذ.</div>'}
+  <div class="sec lbl">تنزيل</div>
+  <div class="sec row2"><button class="btn gh" data-act="xClubList">لائحة النادي</button><button class="btn" data-act="xClubReport">تقرير أداء النادي</button></div>`;
+}
+function xClubList(){
+  const C=clubData(),ms=C.members||[];
+  if(!ms.length) return alert('لا يوجد أعضاء في النادي');
+  const title=C.name||'النادي',head=['رقم','الاسم','القسم'];
+  const rows=ms.map((m,i)=>[i+1,m.n,m.cls]);
+  const html=headDoc(title,`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+  deliver('لائحة-'+title,html,[[title.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),[[title],[],head].concat(rows)]],false);
+}
+function xClubReport(){
+  const C=clubData(),ms=C.members||[];
+  if(!ms.length) return alert('لا يوجد أعضاء في النادي');
+  const title=C.name||'النادي',head=['رقم','الاسم','القسم','غيابات','تأخرات','متوسط السلوك /5','متوسط النشاط /5'];
+  const rows=ms.map((m,i)=>{const st=clubStats(m.k);return [i+1,m.n,m.cls,st.ab,st.re,st.beh===null?'—':+st.beh.toFixed(1),st.act===null?'—':+st.act.toFixed(1)];});
+  const html=headDoc('تقرير أداء '+title,`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+  deliver('تقرير-'+title,html,[[title.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),[[title],[],head].concat(rows)]],false);
+}
 function xTemplate(){
   xlsxSave('نموذج-لائحة-التلاميذ.xlsx',[['اللائحة',[['القسم','التلميذ'],['1AC','اسم التلميذ الأول'],['1AC','اسم التلميذ الثاني']]]]);
 }
@@ -1121,13 +1195,14 @@ function render(){
   $('#dateIn').value=S.date;
   $('#bulkBtn').textContent=S.bulk?'العودة للقائمة':'تسجيل جماعي';
   $('#bulkBtn').dataset.act=S.bulk?'bulkClose':'bulkOpen';
-  $('#title').textContent=inClass?S.cls:({home:'متابعة التلاميذ',stats:'الإحصائيات',export:'التصدير',settings:'الإعدادات',tt:'الجدول'})[S.tab];
+  $('#title').textContent=inClass?S.cls:({home:'متابعة التلاميذ',stats:'الإحصائيات',export:'التصدير',settings:'الإعدادات',tt:'الجدول',club:'النادي'})[S.tab];
   $('#fab').style.display=(S.tab==='home'&&!inClass)?'block':'none';
   $('#ro').style.display=RO?'inline':'none';
   let h;
   if(inClass) h=S.bulk?viewBulk():viewClass();
   else if(S.tab==='home') h=viewHome();
   else if(S.tab==='stats') h=viewStats();
+  else if(S.tab==='club') h=viewClub();
   else if(S.tab==='tt') h=viewTT();
   else if(S.tab==='settings') h=viewSettings();
   else h=viewExport();
@@ -1157,7 +1232,7 @@ function drawChart(){
   chartObj=new Chart(cv,{type:t==='hbar'?'bar':t,data:{labels,datasets:[{label,data,backgroundColor:pie?['#25d366','#e53935','#f59e0b']:'#128c7e',borderColor:'#128c7e',tension:.3}]},options:{indexAxis:t==='hbar'?'y':'x',responsive:true,plugins:{legend:{display:pie}},scales:pie?{}:{y:{beginAtZero:true}}}});
 }
 /* ---------- أحداث ---------- */
-const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT','xMarks','xRosterOff','xRosterOffCls','ttCls','xTTcls','addSub','pickSub'];
+const READ_ACTS=['open','back','close','student','bulkOpen','bulkClose','bt','xRoster','xClassRoster','xStats','xReport','tplX','saveSet','resetSet','xAbs','signup','login','logout','shStats','shAbs','bcat','xExam','shExam','xRosterAll','xRosterCls','sendSel','xReport','xAbs','xTT','saveTT','backupX','purgeTT','xMarks','xRosterOff','xRosterOffCls','ttCls','xTTcls','addSub','pickSub','ttScope','xClubList','xClubReport','clubOpen','clubAddOpen'];
 document.addEventListener('click',async e=>{
   if(e.target.id==='ov'){closeSheet();return;}
   const nb=e.target.closest('.nav button');
@@ -1264,27 +1339,51 @@ document.addEventListener('click',async e=>{
     const c=$('#ttC').value.trim();
     if(!c) return alert('اكتب القسم أولا');
     const sh=S.sheet;
-    const orig=sh.c||'';SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&(x.c===orig||x.c===c)));
-    const m=$('#ttM').value.trim();if(m&&!(SET.subjects||[]).includes(m)){SET.subjects=[...(SET.subjects||[]),m];}SET.tt.push({d:sh.d,s:sh.s,c,m,r:$('#ttR').value.trim()});
+    const orig=sh.c||'';SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&scOf(x)===TSC()&&(x.c===orig||x.c===c)));
+    const m=$('#ttM').value.trim();if(m&&!subList().includes(m)){setSubList([...subList(),m]);}SET.tt.push({d:sh.d,s:sh.s,c,m,r:$('#ttR').value.trim(),sc:TSC()});
     persistTT();closeSheet();render();
   }
   else if(a==='delTT1'){
     const sh=S.sheet;
-    SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&x.c===(sh.c||'')));
+    SET.tt=SET.tt.filter(x=>!(x.d===sh.d&&x.s===sh.s&&x.c===(sh.c||'')&&scOf(x)===TSC()));
     persistTT();closeSheet();render();
   }
   else if(a==='ttCls'){S.ttCls=t.dataset.v;render();}
+  else if(a==='ttScope'){S.ttScope=t.dataset.v;S.ttCls='__all__';render();}
   else if(a==='addSub'){
     const v=($('#newSub')||{}).value||'';const m=v.trim();
     if(!m) return alert('اكتب اسم المادة');
-    if(!(SET.subjects||[]).includes(m)) SET.subjects=[...(SET.subjects||[]),m];
+    if(!subList().includes(m)) setSubList([...subList(),m]);
     persistTT();render();
   }
   else if(a==='pickSub'){const f=$('#ttM');if(f){f.value=t.dataset.v;}}
   else if(a==='xTTcls'){xTT(false,null,S.ttCls==='__all__'?null:S.ttCls);}
+  else if(a==='clubAddOpen'){openSheet({type:'clubAdd'});}
+  else if(a==='clubAddOne'){
+    const n=(($('#cmName')||{}).value||'').trim(),cls=(($('#cmCls')||{}).value||'').trim();
+    if(!n) return alert('اكتب اسم العضو');
+    const C=clubData();C.members=C.members||[];
+    if(C.members.some(m=>m.n===n&&m.cls===cls)) return alert('هذا العضو موجود في النادي');
+    C.members.push({k:'m'+Date.now()+Math.random().toString(36).slice(2,7),n,cls});
+    SET.club=C;persistTT();render();
+  }
+  else if(a==='clubOpen'){openSheet({type:'club',k:t.dataset.k});}
+  else if(a==='clubSet'){
+    const tt=t.dataset.t,v=tt==='att'?t.dataset.v:Number(t.dataset.v),k=t.dataset.k;
+    const cur=(clubData().rec||[]).find(r=>r.k===k&&r.d===S.date&&r.t===tt);
+    setClub(k,tt,cur&&cur.v===v?null:v);render();
+  }
+  else if(a==='clubRemove'){
+    const k=t.dataset.k;
+    if(!confirm('إزالة هذا التلميذ من النادي؟')) return;
+    const C=clubData();C.members=(C.members||[]).filter(m=>m.k!==k);C.rec=(C.rec||[]).filter(r=>r.k!==k);
+    SET.club=C;persistTT();closeSheet();render();
+  }
+  else if(a==='xClubList'){xClubList();}
+  else if(a==='xClubReport'){xClubReport();}
   else if(a==='clearTT'){
     if(!confirm('مسح الجدول كله على هذا الجهاز؟')) return;
-    SET.tt=[];persistTT();render();
+    SET.tt=SET.tt.filter(x=>scOf(x)!==TSC());persistTT();render();
   }
   else if(a==='loadTT'){SET.tt=TT0.map(([d,s,c,m,r])=>({d,s,c,m,r}));persistTT();render();}
   else if(a==='saveTT'){
@@ -1312,7 +1411,7 @@ document.addEventListener('click',async e=>{
   else if(a==='resetSet'){
     if(!confirm('استعادة الإعدادات الافتراضية؟'))return;
     try{localStorage.removeItem(SKEY);}catch(e){}
-    const keepTT=SET.tt;SET=JSON.parse(JSON.stringify(DEF));SET.tt=keepTT;applySettings();render();
+    const keepTT=SET.tt,keepClub=SET.club;SET=JSON.parse(JSON.stringify(DEF));SET.tt=keepTT;SET.club=keepClub;applySettings();render();
   }
   else if(a==='xRosterAll'){xRoster(null);}
   else if(a==='xRosterCls'){xRoster(curCls());}
@@ -1333,6 +1432,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('change',e=>{
   const c=e.target;
+  if(c.id==='clubName'){const C=clubData();C.name=c.value;SET.club=C;persistTT();return;}
   if(c.id==='fmt'){S.fmt=c.value;return;}
   if(c.id==='rchart'){S.rchart=c.value;return;}
   if(c.id==='withStats'){S.wstats=c.checked;return;}
